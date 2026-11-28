@@ -18,7 +18,17 @@
     background-color: #0f172a; /* Slate 900 for dark desktop backdrop */
     color: #0f172a;
     -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
     user-select: none;
+  }
+
+  /* Required on iOS PWA so inputs can focus and open the software keyboard */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 }
 
