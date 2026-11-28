@@ -39,6 +39,9 @@ export const TransferMoneyBottomSheet: React.FC<TransferMoneyBottomSheetProps> =
       } else if (sources.length === 1) {
         setToSourceId(sources[0].id);
       }
+      setTimeout(() => {
+        amountInputRef.current?.focus();
+      }, 100);
     }
   }, [isOpen, sources]);
 

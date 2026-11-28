@@ -10,13 +10,6 @@
     --sar: env(safe-area-inset-right, 0px);
   }
 
-  html,
-  body {
-    height: auto;
-    min-height: 100%;
-    overflow-y: auto;
-  }
-
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -25,15 +18,7 @@
     background-color: #0f172a; /* Slate 900 for dark desktop backdrop */
     color: #0f172a;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Ensure inputs are always selectable/focusable on iOS standalone PWA */
-  input,
-  textarea,
-  select,
-  [contenteditable="true"] {
-    -webkit-user-select: text;
-    user-select: text;
+    user-select: none;
   }
 }
 
@@ -56,12 +41,12 @@
     transform: translateY(100%);
   }
   to {
-    transform: none;
+    transform: translateY(0);
   }
 }
 
 .animate-slide-up {
-  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fadeIn {
