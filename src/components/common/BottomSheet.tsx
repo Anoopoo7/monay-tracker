@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { X } from 'lucide-react';
 
 interface BottomSheetProps {
@@ -14,17 +14,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   children,
 }) => {
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isOpen]);
-
   if (!isOpen) return null;
 
   return (
@@ -36,7 +25,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       />
 
       {/* Sheet Container */}
-      <div className="relative z-10 w-full max-w-[390px] mx-auto bg-slate-900 border-t border-slate-800 rounded-t-3xl shadow-2xl flex flex-col max-h-[90vh] animate-slide-up text-slate-100 overflow-hidden">
+      <div className="relative z-10 w-full max-w-[390px] mx-auto bg-slate-900 border-t border-slate-800 rounded-t-3xl shadow-2xl flex flex-col max-h-[90vh] animate-fade-in text-slate-100">
         {/* Top iOS handle indicator */}
         <div className="w-full flex justify-center pt-3 pb-1 cursor-grab" onClick={onClose}>
           <div className="w-10 h-1.5 bg-slate-700 rounded-full" />
