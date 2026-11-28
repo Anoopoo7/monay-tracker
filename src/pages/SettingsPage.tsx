@@ -1,13 +1,26 @@
 import React, { useRef, useState } from 'react';
 import { useMoneyFlow } from '../context/MoneyFlowContext';
+import { syncAppUpdate } from '../serviceWorkerRegistration';
 import { AlertTriangle, Download, RefreshCw, Trash2, Upload, Database, Smartphone, CheckCircle } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
-  const { exportData, importData, resetData, clearData, categories, sources, spends, transfers } = useMoneyFlow();
+  const {
+    exportData,
+    importData,
+    resetData,
+    clearData,
+    showToast,
+    categories,
+    sources,
+    spends,
+    transfers,
+    credits,
+  } = useMoneyFlow();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -29,6 +42,20 @@ export const SettingsPage: React.FC = () => {
     // Reset file input value
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSyncDeployment = async () => {
+    if (!navigator.onLine) {
+      showToast('You are offline. Connect to the internet to sync.', 'error');
+      return;
+    }
+    setIsSyncing(true);
+    try {
+      await syncAppUpdate();
+    } catch (e) {
+      setIsSyncing(false);
+      showToast('Failed to sync with latest deployment', 'error');
     }
   };
 
@@ -68,6 +95,19 @@ export const SettingsPage: React.FC = () => {
             <span>localStorage Sync</span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleSyncDeployment}
+          disabled={isSyncing}
+          className="w-full py-2.5 px-3 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 border border-emerald-500/40 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition active:scale-[0.98]"
+        >
+          <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+          <span>{isSyncing ? 'Syncing Latest Version...' : 'Sync Latest Deployment'}</span>
+        </button>
+        <p className="text-[10px] text-slate-500 text-center">
+          Updates the PWA to the newest deployment while keeping all saved data intact.
+        </p>
       </div>
 
       {/* Database Stats */}
@@ -79,7 +119,7 @@ export const SettingsPage: React.FC = () => {
           <div>
             <div className="text-xs font-semibold text-white">Local Storage Records</div>
             <div className="text-[11px] text-slate-400">
-              {categories.length} Categories · {sources.length} Sources · {spends.length} Spends · {transfers.length} Transfers
+              {categories.length} Categories · {sources.length} Sources · {spends.length} Spends · {transfers.length} Transfers · {credits.length} Credits
             </div>
           </div>
         </div>

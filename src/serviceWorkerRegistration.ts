@@ -104,3 +104,32 @@ export function unregister() {
       });
   }
 }
+
+/**
+ * Force-sync the PWA with the latest deployment without touching localStorage data.
+ * Updates/activates any waiting service worker, clears cached static assets, and reloads.
+ */
+export async function syncAppUpdate(): Promise<void> {
+  if ('serviceWorker' in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(
+      registrations.map(async (registration) => {
+        try {
+          await registration.update();
+          if (registration.waiting) {
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch (err) {
+          console.error('Service worker update failed:', err);
+        }
+      })
+    );
+  }
+
+  if ('caches' in window) {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames.map((name) => caches.delete(name)));
+  }
+
+  window.location.reload();
+}
