@@ -11,7 +11,18 @@ import {
   getCategoryStatus,
 } from '../../utils/calculations';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { AlertCircle, CheckCircle2, Edit2, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Edit2, RotateCcw, Trash2, TrendingUp } from 'lucide-react';
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
 interface CategoryDetailModalProps {
   category: Category | null;
@@ -48,6 +59,32 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
   const percentage = getCategoryPercentage(category, spends);
   const status = getCategoryStatus(percentage);
   const categorySpends = getCategorySpends(category.id, spends);
+
+  // Build chronological daily + cumulative spending data for the chart
+  const dailyMap = new Map<string, number>();
+  categorySpends.forEach((sp) => {
+    dailyMap.set(sp.date, (dailyMap.get(sp.date) || 0) + sp.amount);
+  });
+
+  const sortedDates = Array.from(dailyMap.keys()).sort(
+    (a, b) => new Date(a).getTime() - new Date(b).getTime()
+  );
+
+  let runningTotal = 0;
+  const dailyChartData = sortedDates.map((dateStr) => {
+    const dailySpent = dailyMap.get(dateStr) || 0;
+    runningTotal += dailySpent;
+    const formattedFull = formatDate(dateStr);
+    // Short label e.g. "28 Nov" from "28 Nov 2026"
+    const shortLabel = formattedFull.split(' ').slice(0, 2).join(' ');
+    return {
+      date: dateStr,
+      label: shortLabel || dateStr,
+      fullDate: formattedFull,
+      dailySpent,
+      totalTillDay: runningTotal,
+    };
+  });
 
   const selectedSpends = categorySpends.filter((sp) => selectedIds.has(sp.id));
   const selectedTotal = selectedSpends.reduce((sum, sp) => sum + sp.amount, 0);
@@ -346,6 +383,85 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                   style={{ width: `${Math.min(percentage, 100)}%` }}
                 />
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Daily & Cumulative Spending Chart */}
+        {dailyChartData.length > 0 && (
+          <div className="p-4 bg-slate-800/60 border border-slate-700/60 rounded-2xl space-y-2">
+            <div className="flex items-center space-x-2">
+              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Spending Trend
+              </h4>
+            </div>
+            <div className="h-48 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={dailyChartData}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    stroke="#64748b"
+                    fontSize={10}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    stroke="#64748b"
+                    fontSize={10}
+                    tickLine={false}
+                    tickFormatter={(val: number) =>
+                      val >= 1000
+                        ? `₹${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k`
+                        : `₹${val}`
+                    }
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const item = payload[0].payload;
+                        return (
+                          <div className="p-2.5 bg-slate-900 border border-slate-700 rounded-xl shadow-xl text-xs space-y-1">
+                            <p className="font-bold text-white">{item.fullDate}</p>
+                            <p className="text-amber-400">
+                              Day Spend: {formatCurrency(item.dailySpent)}
+                            </p>
+                            <p className="text-emerald-400">
+                              Total Till Day: {formatCurrency(item.totalTillDay)}
+                            </p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }}
+                    formatter={(value) => (
+                      <span className="text-slate-300 font-medium">{value}</span>
+                    )}
+                  />
+                  <Bar
+                    dataKey="dailySpent"
+                    name="Day Spend"
+                    fill="#f59e0b"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="totalTillDay"
+                    name="Total Till Day"
+                    stroke="#10b981"
+                    strokeWidth={2.5}
+                    dot={{ r: 3, fill: '#10b981' }}
+                    activeDot={{ r: 5 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
           </div>
         )}
