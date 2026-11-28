@@ -115,12 +115,9 @@ export async function syncAppUpdate(): Promise<void> {
     await Promise.all(
       registrations.map(async (registration) => {
         try {
-          await registration.update();
-          if (registration.waiting) {
-            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
+          await registration.unregister();
         } catch (err) {
-          console.error('Service worker update failed:', err);
+          console.error('Service worker unregister failed:', err);
         }
       })
     );

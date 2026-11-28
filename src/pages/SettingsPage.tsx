@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useMoneyFlow } from '../context/MoneyFlowContext';
 import { syncAppUpdate } from '../serviceWorkerRegistration';
+import { KeyboardDiagnostic } from '../components/common/KeyboardDiagnostic';
 import { AlertTriangle, Download, RefreshCw, Trash2, Upload, Database, Smartphone, CheckCircle } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
@@ -172,6 +173,8 @@ export const SettingsPage: React.FC = () => {
           />
         </div>
       </div>
+
+      <KeyboardDiagnostic />
 
       {/* Danger Zone */}
       <div className="space-y-2 pt-2">
