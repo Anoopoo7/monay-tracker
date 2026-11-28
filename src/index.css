@@ -18,11 +18,9 @@
     background-color: #0f172a; /* Slate 900 for dark desktop backdrop */
     color: #0f172a;
     -webkit-tap-highlight-color: transparent;
-    -webkit-user-select: none;
-    user-select: none;
   }
 
-  /* Required on iOS PWA so inputs can focus and open the software keyboard */
+  /* Ensure inputs are always selectable/focusable on iOS standalone PWA */
   input,
   textarea,
   select,
@@ -51,12 +49,12 @@
     transform: translateY(100%);
   }
   to {
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-slide-up {
-  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeIn {

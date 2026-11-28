@@ -39,9 +39,6 @@ export const CreditMoneyBottomSheet: React.FC<CreditMoneyBottomSheetProps> = ({
       } else {
         setSourceId('');
       }
-      setTimeout(() => {
-        amountInputRef.current?.focus();
-      }, 100);
     }
   }, [isOpen, defaultSourceId, sources]);
 

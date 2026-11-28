@@ -38,10 +38,6 @@ export const AddSpendBottomSheet: React.FC<AddSpendBottomSheetProps> = ({
       if (sources.length > 0) {
         setSourceId(sources[0].id);
       }
-      // Focus amount input
-      setTimeout(() => {
-        amountInputRef.current?.focus();
-      }, 100);
     }
   }, [isOpen, categories, sources]);
 
