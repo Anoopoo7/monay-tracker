@@ -17,7 +17,9 @@ import { CategoryDetailModal } from './components/modals/CategoryDetailModal';
 import { SourceDetailModal } from './components/modals/SourceDetailModal';
 import { EditSpendBottomSheet } from './components/modals/EditSpendBottomSheet';
 import { EditTransferBottomSheet } from './components/modals/EditTransferBottomSheet';
-import { Category, MoneySource, Spend, Transfer } from './types/money';
+import { CreditMoneyBottomSheet } from './components/modals/CreditMoneyBottomSheet';
+import { EditCreditBottomSheet } from './components/modals/EditCreditBottomSheet';
+import { Category, Credit, MoneySource, Spend, Transfer } from './types/money';
 
 const MainContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
@@ -28,11 +30,14 @@ const MainContent: React.FC = () => {
   const [isTransferOpen, setIsTransferOpen] = useState<boolean>(false);
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState<boolean>(false);
   const [isAddSourceOpen, setIsAddSourceOpen] = useState<boolean>(false);
+  const [isCreditOpen, setIsCreditOpen] = useState<boolean>(false);
+  const [creditDefaultSourceId, setCreditDefaultSourceId] = useState<string | undefined>(undefined);
 
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [selectedSource, setSelectedSource] = useState<MoneySource | null>(null);
   const [editingSpend, setEditingSpend] = useState<Spend | null>(null);
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null);
+  const [editingCredit, setEditingCredit] = useState<Credit | null>(null);
 
   const renderActivePage = () => {
     if (currentView === 'insights') {
@@ -51,6 +56,10 @@ const MainContent: React.FC = () => {
         return (
           <SourcesPage
             onOpenAddSource={() => setIsAddSourceOpen(true)}
+            onOpenCredit={() => {
+              setCreditDefaultSourceId(undefined);
+              setIsCreditOpen(true);
+            }}
             onSelectSource={(src) => setSelectedSource(src)}
           />
         );
@@ -59,6 +68,7 @@ const MainContent: React.FC = () => {
           <HistoryPage
             onEditSpend={(sp) => setEditingSpend(sp)}
             onEditTransfer={(tr) => setEditingTransfer(tr)}
+            onEditCredit={(cr) => setEditingCredit(cr)}
           />
         );
       case 'settings':
@@ -140,6 +150,11 @@ const MainContent: React.FC = () => {
         source={selectedSource}
         isOpen={!!selectedSource}
         onClose={() => setSelectedSource(null)}
+        onCreditSource={(source) => {
+          setSelectedSource(null);
+          setCreditDefaultSourceId(source.id);
+          setIsCreditOpen(true);
+        }}
         onEditSpend={(spend) => {
           setSelectedSource(null);
           setEditingSpend(spend);
@@ -148,6 +163,16 @@ const MainContent: React.FC = () => {
           setSelectedSource(null);
           setEditingTransfer(transfer);
         }}
+        onEditCredit={(credit) => {
+          setSelectedSource(null);
+          setEditingCredit(credit);
+        }}
+      />
+
+      <CreditMoneyBottomSheet
+        isOpen={isCreditOpen}
+        onClose={() => setIsCreditOpen(false)}
+        defaultSourceId={creditDefaultSourceId}
       />
 
       <EditSpendBottomSheet
@@ -160,6 +185,12 @@ const MainContent: React.FC = () => {
         transfer={editingTransfer}
         isOpen={!!editingTransfer}
         onClose={() => setEditingTransfer(null)}
+      />
+
+      <EditCreditBottomSheet
+        credit={editingCredit}
+        isOpen={!!editingCredit}
+        onClose={() => setEditingCredit(null)}
       />
     </MobileShell>
   );

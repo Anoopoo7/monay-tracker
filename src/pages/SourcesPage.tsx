@@ -1,20 +1,22 @@
 import React from 'react';
 import { useMoneyFlow } from '../context/MoneyFlowContext';
-import { getSourceBalance, getSourceSpent } from '../utils/calculations';
+import { getSourceBalance, getSourceCredited, getSourceSpent } from '../utils/calculations';
 import { formatCurrency } from '../utils/formatters';
-import { Plus, Wallet } from 'lucide-react';
+import { ArrowDownLeft, Plus, Wallet } from 'lucide-react';
 import { MoneySource } from '../types/money';
 
 interface SourcesPageProps {
   onOpenAddSource: () => void;
+  onOpenCredit: () => void;
   onSelectSource: (source: MoneySource) => void;
 }
 
 export const SourcesPage: React.FC<SourcesPageProps> = ({
   onOpenAddSource,
+  onOpenCredit,
   onSelectSource,
 }) => {
-  const { sources, spends, transfers } = useMoneyFlow();
+  const { sources, spends, transfers, credits } = useMoneyFlow();
 
   return (
     <div className="space-y-4">
@@ -24,13 +26,24 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           <h1 className="text-xl font-bold text-white tracking-tight">Money Sources</h1>
           <p className="text-xs text-slate-400">Where money is currently kept</p>
         </div>
-        <button
-          onClick={onOpenAddSource}
-          className="flex items-center space-x-1 px-3 py-1.5 bg-emerald-500 text-slate-950 rounded-full text-xs font-bold hover:bg-emerald-400 transition active:scale-95 shadow-md shadow-emerald-500/20"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Add Source</span>
-        </button>
+        <div className="flex items-center space-x-1.5">
+          {sources.length > 0 && (
+            <button
+              onClick={onOpenCredit}
+              className="flex items-center space-x-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/40 rounded-full text-xs font-bold transition active:scale-95"
+            >
+              <ArrowDownLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Credit</span>
+            </button>
+          )}
+          <button
+            onClick={onOpenAddSource}
+            className="flex items-center space-x-1 px-3 py-1.5 bg-emerald-500 text-slate-950 rounded-full text-xs font-bold hover:bg-emerald-400 transition active:scale-95 shadow-md shadow-emerald-500/20"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Add Source</span>
+          </button>
+        </div>
       </div>
 
       {/* Sources List */}
@@ -51,7 +64,8 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
         <div className="space-y-3">
           {sources.map((source) => {
             const spent = getSourceSpent(source.id, spends);
-            const balance = getSourceBalance(source, spends, transfers);
+            const credited = getSourceCredited(source.id, credits);
+            const balance = getSourceBalance(source, spends, transfers, credits);
 
             return (
               <div
@@ -67,7 +81,8 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                     <div>
                       <h3 className="text-sm font-bold text-white">{source.name}</h3>
                       <span className="text-[10px] text-slate-400">
-                        Added: {formatCurrency(source.initialAmount)}
+                        Initial: {formatCurrency(source.initialAmount)}
+                        {credited > 0 ? ` · Credited: ${formatCurrency(credited)}` : ''}
                       </span>
                     </div>
                   </div>

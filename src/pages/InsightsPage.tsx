@@ -40,7 +40,7 @@ const COLORS = [
 ];
 
 export const InsightsPage: React.FC<InsightsPageProps> = ({ onNavigateBack }) => {
-  const { categories, sources, spends, transfers } = useMoneyFlow();
+  const { categories, sources, spends, transfers, credits } = useMoneyFlow();
   const { isBalanceVisible } = usePrivacy();
 
   const totalBudget = getTotalBudget(categories);
@@ -80,7 +80,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ onNavigateBack }) =>
 
   // Data for Money by Source (transfer-aware source balances)
   const moneyBySourceData = sources.map((source, idx) => {
-    const balance = getSourceBalance(source, spends, transfers);
+    const balance = getSourceBalance(source, spends, transfers, credits);
     return {
       name: source.name,
       balance: balance,

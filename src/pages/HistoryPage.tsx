@@ -1,24 +1,29 @@
 import React, { useState } from 'react';
 import { useMoneyFlow } from '../context/MoneyFlowContext';
 import { formatCurrency, formatDate } from '../utils/formatters';
-import { ArrowRightLeft, ArrowUpRight, Filter, Search, X } from 'lucide-react';
-import { Spend, Transfer } from '../types/money';
+import { ArrowRightLeft, ArrowUpRight, Filter, Plus, Search, X } from 'lucide-react';
+import { Credit, Spend, Transfer } from '../types/money';
 import { FilterBottomSheet } from '../components/modals/FilterBottomSheet';
 
 interface HistoryPageProps {
   onEditSpend: (spend: Spend) => void;
   onEditTransfer: (transfer: Transfer) => void;
+  onEditCredit: (credit: Credit) => void;
 }
 
-export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTransfer }) => {
-  const { spends, transfers, categories, sources } = useMoneyFlow();
+export const HistoryPage: React.FC<HistoryPageProps> = ({
+  onEditSpend,
+  onEditTransfer,
+  onEditCredit,
+}) => {
+  const { spends, transfers, credits, categories, sources } = useMoneyFlow();
 
   const [searchText, setSearchText] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedSource, setSelectedSource] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'spends' | 'transfers'>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'spends' | 'transfers' | 'credits'>('all');
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
 
   const activeFiltersCount =
@@ -39,23 +44,31 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
 
   type HistoryItem =
     | { type: 'spend'; data: Spend; timestamp: number }
-    | { type: 'transfer'; data: Transfer; timestamp: number };
+    | { type: 'transfer'; data: Transfer; timestamp: number }
+    | { type: 'credit'; data: Credit; timestamp: number };
 
   const combinedItems: HistoryItem[] = [
-    ...(typeFilter === 'transfers'
-      ? []
-      : spends.map((s) => ({
+    ...(typeFilter === 'all' || typeFilter === 'spends'
+      ? spends.map((s) => ({
           type: 'spend' as const,
           data: s,
           timestamp: new Date(s.date).getTime(),
-        }))),
-    ...(typeFilter === 'spends'
-      ? []
-      : transfers.map((t) => ({
+        }))
+      : []),
+    ...(typeFilter === 'all' || typeFilter === 'transfers'
+      ? transfers.map((t) => ({
           type: 'transfer' as const,
           data: t,
           timestamp: new Date(t.date).getTime(),
-        }))),
+        }))
+      : []),
+    ...(typeFilter === 'all' || typeFilter === 'credits'
+      ? credits.map((c) => ({
+          type: 'credit' as const,
+          data: c,
+          timestamp: new Date(c.date).getTime(),
+        }))
+      : []),
   ];
 
   const filteredItems = combinedItems
@@ -114,6 +127,27 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
             'transfer'.includes(query)
           );
         }
+      } else if (item.type === 'credit') {
+        const cr = item.data;
+        if (selectedCategory) return false;
+        if (selectedSource && cr.sourceId !== selectedSource) return false;
+        if (startDate && new Date(cr.date) < new Date(startDate)) return false;
+        if (endDate && new Date(cr.date) > new Date(endDate)) return false;
+
+        if (searchText.trim()) {
+          const query = searchText.toLowerCase().trim();
+          const src = sources.find((s) => s.id === cr.sourceId);
+          const srcName = src ? src.name.toLowerCase() : '';
+          const note = cr.note ? cr.note.toLowerCase() : '';
+          const amountStr = cr.amount.toString();
+
+          return (
+            srcName.includes(query) ||
+            note.includes(query) ||
+            amountStr.includes(query) ||
+            'credit'.includes(query)
+          );
+        }
       }
       return true;
     })
@@ -145,8 +179,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
         </button>
       </div>
 
-      {/* Type Segment Controller (All | Spends | Transfers) */}
-      <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl">
+      {/* Type Segment Controller (All | Spends | Transfers | Credits) */}
+      <div className="grid grid-cols-4 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl">
         <button
           onClick={() => setTypeFilter('all')}
           className={`py-1.5 text-xs font-semibold rounded-lg transition ${
@@ -161,7 +195,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
           onClick={() => setTypeFilter('spends')}
           className={`py-1.5 text-xs font-semibold rounded-lg transition ${
             typeFilter === 'spends'
-              ? 'bg-slate-800 text-emerald-400 shadow-sm'
+              ? 'bg-slate-800 text-amber-400 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -176,6 +210,16 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
           }`}
         >
           Transfers
+        </button>
+        <button
+          onClick={() => setTypeFilter('credits')}
+          className={`py-1.5 text-xs font-semibold rounded-lg transition ${
+            typeFilter === 'credits'
+              ? 'bg-slate-800 text-emerald-400 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Credits
         </button>
       </div>
 
@@ -302,7 +346,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
                   </div>
                 </div>
               );
-            } else {
+            } else if (item.type === 'transfer') {
               const tr = item.data;
               const fromSrc = sources.find((s) => s.id === tr.fromSourceId);
               const toSrc = sources.find((s) => s.id === tr.toSourceId);
@@ -331,6 +375,38 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ onEditSpend, onEditTra
                   </div>
                   <div className="text-sm font-extrabold text-blue-400 text-right">
                     {formatCurrency(tr.amount)}
+                  </div>
+                </div>
+              );
+            } else {
+              const cr = item.data;
+              const src = sources.find((s) => s.id === cr.sourceId);
+
+              return (
+                <div
+                  key={`credit-${cr.id}-${idx}`}
+                  onClick={() => onEditCredit(cr)}
+                  className="p-3.5 bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-2xl flex items-center justify-between transition cursor-pointer active:scale-[0.99]"
+                >
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                      <Plus className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center space-x-1.5">
+                        <span className="text-xs font-bold text-white">+ Money Credited</span>
+                        <span className="px-1.5 py-0.5 bg-slate-800 text-[10px] text-slate-400 font-medium rounded-md border border-slate-700/60">
+                          {src ? src.name : 'Source'}
+                        </span>
+                      </div>
+                      {cr.note && (
+                        <div className="text-xs text-slate-300 mt-0.5">{cr.note}</div>
+                      )}
+                      <div className="text-[11px] text-slate-400 mt-0.5">{formatDate(cr.date)}</div>
+                    </div>
+                  </div>
+                  <div className="text-sm font-extrabold text-emerald-400 text-right">
+                    +{formatCurrency(cr.amount)}
                   </div>
                 </div>
               );

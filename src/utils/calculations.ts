@@ -1,10 +1,21 @@
-import { Category, CategoryStatus, MoneySource, Spend, Transfer } from '../types/money';
+import { Category, CategoryStatus, Credit, MoneySource, Spend, Transfer } from '../types/money';
 
 /**
- * Calculate total money added across all sources (initial amounts)
+ * Calculate total money credited across all credit transactions
  */
-export const getTotalMoneyAdded = (sources: MoneySource[]): number => {
-  return sources.reduce((acc, source) => acc + (source.initialAmount || 0), 0);
+export const getTotalCredited = (credits: Credit[] = []): number => {
+  return credits.reduce((acc, credit) => acc + (credit.amount || 0), 0);
+};
+
+/**
+ * Calculate total money added across all sources (initial amounts + credits)
+ */
+export const getTotalMoneyAdded = (
+  sources: MoneySource[],
+  credits: Credit[] = []
+): number => {
+  const initialTotal = sources.reduce((acc, source) => acc + (source.initialAmount || 0), 0);
+  return initialTotal + getTotalCredited(credits);
 };
 
 /**
@@ -18,8 +29,12 @@ export const getTotalSpent = (spends: Spend[]): number => {
  * Calculate total available balance = Total Money Added - Total Spent
  * Note: Transfers do NOT change total available money.
  */
-export const getAvailableMoney = (sources: MoneySource[], spends: Spend[]): number => {
-  return getTotalMoneyAdded(sources) - getTotalSpent(spends);
+export const getAvailableMoney = (
+  sources: MoneySource[],
+  spends: Spend[],
+  credits: Credit[] = []
+): number => {
+  return getTotalMoneyAdded(sources, credits) - getTotalSpent(spends);
 };
 
 /**
@@ -50,19 +65,30 @@ export const getSourceTransferredOut = (sourceId: string, transfers: Transfer[] 
 };
 
 /**
+ * Calculate total money credited to a specific source
+ */
+export const getSourceCredited = (sourceId: string, credits: Credit[] = []): number => {
+  return credits
+    .filter((c) => c.sourceId === sourceId)
+    .reduce((acc, c) => acc + (c.amount || 0), 0);
+};
+
+/**
  * Calculate current available balance for a specific source:
- * initialAmount + transferredIn - transferredOut - spent
+ * initialAmount + credited + transferredIn - transferredOut - spent
  */
 export const getSourceBalance = (
   source: MoneySource,
   spends: Spend[],
-  transfers: Transfer[] = []
+  transfers: Transfer[] = [],
+  credits: Credit[] = []
 ): number => {
   const initial = source.initialAmount || 0;
+  const credited = getSourceCredited(source.id, credits);
   const inAmount = getSourceTransferredIn(source.id, transfers);
   const outAmount = getSourceTransferredOut(source.id, transfers);
   const spent = getSourceSpent(source.id, spends);
-  return initial + inAmount - outAmount - spent;
+  return initial + credited + inAmount - outAmount - spent;
 };
 
 /**
@@ -140,18 +166,20 @@ export const hasCategoryTransactions = (categoryId: string, spends: Spend[]): bo
 };
 
 /**
- * Check if a source has any existing spending transactions or transfers
+ * Check if a source has any existing spending transactions, transfers, or credits
  */
 export const hasSourceTransactions = (
   sourceId: string,
   spends: Spend[],
-  transfers: Transfer[] = []
+  transfers: Transfer[] = [],
+  credits: Credit[] = []
 ): boolean => {
   const hasSpends = spends.some((spend) => spend.sourceId === sourceId);
   const hasTransfers = transfers.some(
     (t) => t.fromSourceId === sourceId || t.toSourceId === sourceId
   );
-  return hasSpends || hasTransfers;
+  const hasCredits = credits.some((c) => c.sourceId === sourceId);
+  return hasSpends || hasTransfers || hasCredits;
 };
 
 /**

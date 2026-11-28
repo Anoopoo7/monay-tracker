@@ -14,7 +14,7 @@ export const TransferMoneyBottomSheet: React.FC<TransferMoneyBottomSheetProps> =
   isOpen,
   onClose,
 }) => {
-  const { sources, spends, transfers, addTransfer } = useMoneyFlow();
+  const { sources, spends, transfers, credits, addTransfer } = useMoneyFlow();
 
   const [fromSourceId, setFromSourceId] = useState<string>('');
   const [toSourceId, setToSourceId] = useState<string>('');
@@ -47,7 +47,7 @@ export const TransferMoneyBottomSheet: React.FC<TransferMoneyBottomSheetProps> =
 
   const selectedFromSource = sources.find((s) => s.id === fromSourceId);
   const selectedFromBalance = selectedFromSource
-    ? getSourceBalance(selectedFromSource, spends, transfers)
+    ? getSourceBalance(selectedFromSource, spends, transfers, credits)
     : 0;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -118,7 +118,7 @@ export const TransferMoneyBottomSheet: React.FC<TransferMoneyBottomSheetProps> =
             >
               {sources.map((src) => (
                 <option key={src.id} value={src.id}>
-                  {src.name} (₹{new Intl.NumberFormat('en-IN').format(getSourceBalance(src, spends, transfers))})
+                  {src.name} (₹{new Intl.NumberFormat('en-IN').format(getSourceBalance(src, spends, transfers, credits))})
                 </option>
               ))}
             </select>

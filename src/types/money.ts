@@ -34,11 +34,21 @@ export interface Transfer {
   createdAt: string;
 }
 
+export interface Credit {
+  id: string;
+  sourceId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: string;
+}
+
 export interface AppData {
   categories: Category[];
   sources: MoneySource[];
   spends: Spend[];
   transfers: Transfer[];
+  credits: Credit[];
 }
 
 export type CategoryStatus = 'normal' | 'warning' | 'exceeded';

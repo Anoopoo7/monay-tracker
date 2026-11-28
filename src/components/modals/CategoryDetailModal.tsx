@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Category } from '../../types/money';
 import { useMoneyFlow } from '../../context/MoneyFlowContext';
 import { BottomSheet } from '../common/BottomSheet';
+import { SelectionSummaryBar, TransactionCheckbox } from '../common/TransactionSelection';
 import {
   getCategoryPercentage,
   getCategoryRemaining,
@@ -34,6 +35,11 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [showConfirmComplete, setShowConfirmComplete] = useState<boolean>(false);
   const [showConfirmReopen, setShowConfirmReopen] = useState<boolean>(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [isOpen, category?.id]);
 
   if (!category) return null;
 
@@ -42,6 +48,31 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
   const percentage = getCategoryPercentage(category, spends);
   const status = getCategoryStatus(percentage);
   const categorySpends = getCategorySpends(category.id, spends);
+
+  const selectedSpends = categorySpends.filter((sp) => selectedIds.has(sp.id));
+  const selectedTotal = selectedSpends.reduce((sum, sp) => sum + sp.amount, 0);
+  const allSelected =
+    categorySpends.length > 0 && selectedSpends.length === categorySpends.length;
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(categorySpends.map((sp) => sp.id)));
+    }
+  };
 
   const handleStartEdit = () => {
     setEditName(category.name);
@@ -321,9 +352,25 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
 
         {/* Transactions List */}
         <div>
-          <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-            Transactions ({categorySpends.length})
-          </h4>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              Transactions ({categorySpends.length})
+            </h4>
+            {categorySpends.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition"
+              >
+                {allSelected ? 'Deselect all' : 'Select all'}
+              </button>
+            )}
+          </div>
+          <SelectionSummaryBar
+            selectedCount={selectedSpends.length}
+            selectedTotal={selectedTotal}
+            onClear={() => setSelectedIds(new Set())}
+          />
           {categorySpends.length === 0 ? (
             <div className="p-4 text-center text-xs text-slate-500 bg-slate-800/30 rounded-2xl border border-slate-800">
               No transactions recorded for this category yet
@@ -332,21 +379,33 @@ export const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
             <div className="space-y-2">
               {categorySpends.map((sp) => {
                 const src = sources.find((s) => s.id === sp.sourceId);
+                const isSelected = selectedIds.has(sp.id);
                 return (
                   <div
                     key={sp.id}
                     onClick={() => onEditSpend && onEditSpend(sp.id)}
-                    className="p-3 bg-slate-800/50 hover:bg-slate-800 border border-slate-800/80 rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99]"
+                    className={`p-3 border rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99] ${
+                      isSelected
+                        ? 'bg-emerald-950/30 border-emerald-500/50 hover:bg-emerald-950/40'
+                        : 'bg-slate-800/50 hover:bg-slate-800 border-slate-800/80'
+                    }`}
                   >
-                    <div>
-                      <div className="text-xs font-medium text-white">
-                        {sp.note || category.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {src ? src.name : 'Unknown Source'} · {formatDate(sp.date)}
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      <TransactionCheckbox
+                        checked={isSelected}
+                        onToggle={() => toggleSelect(sp.id)}
+                        ariaLabel={`Select ${sp.note || category.name}`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-white truncate">
+                          {sp.note || category.name}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {src ? src.name : 'Unknown Source'} · {formatDate(sp.date)}
+                        </div>
                       </div>
                     </div>
-                    <div className="text-sm font-bold text-slate-100">
+                    <div className="text-sm font-bold text-slate-100 shrink-0 ml-2">
                       {formatCurrency(sp.amount)}
                     </div>
                   </div>

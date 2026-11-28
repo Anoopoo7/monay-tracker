@@ -42,12 +42,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigateToSources,
   onNavigateToInsights,
 }) => {
-  const { sources, spends, transfers, categories } = useMoneyFlow();
+  const { sources, spends, transfers, credits, categories } = useMoneyFlow();
   const { isBalanceVisible, toggleBalanceVisibility } = usePrivacy();
 
 
-  const totalAvailable = getAvailableMoney(sources, spends);
-  const totalAdded = getTotalMoneyAdded(sources);
+  const totalAvailable = getAvailableMoney(sources, spends, credits);
+  const totalAdded = getTotalMoneyAdded(sources, credits);
   const totalSpent = getTotalSpent(spends);
 
   const activeCategories = categories.filter((c) => !c.isCompleted);
@@ -164,7 +164,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
             {sources.map((source) => {
-              const balance = getSourceBalance(source, spends, transfers);
+              const balance = getSourceBalance(source, spends, transfers, credits);
               return (
                 <div
                   key={source.id}

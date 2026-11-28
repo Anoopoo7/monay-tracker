@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AppData, Category, MoneySource, Spend, Transfer } from '../types/money';
+import { AppData, Category, Credit, MoneySource, Spend, Transfer } from '../types/money';
 import { getSourceBalance, hasCategoryTransactions, hasSourceTransactions } from '../utils/calculations';
 import {
   clearAllData,
@@ -21,6 +21,7 @@ interface MoneyFlowContextType {
   sources: MoneySource[];
   spends: Spend[];
   transfers: Transfer[];
+  credits: Credit[];
   toast: ToastState | null;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   hideToast: () => void;
@@ -64,6 +65,20 @@ interface MoneyFlowContextType {
     note?: string
   ) => { success: boolean; error?: string };
   deleteTransfer: (id: string) => void;
+  addCredit: (
+    sourceId: string,
+    amount: number,
+    date: string,
+    note?: string
+  ) => { success: boolean; error?: string };
+  updateCredit: (
+    id: string,
+    sourceId: string,
+    amount: number,
+    date: string,
+    note?: string
+  ) => { success: boolean; error?: string };
+  deleteCredit: (id: string) => void;
   exportData: () => void;
   importData: (jsonString: string) => { success: boolean; error?: string };
   resetData: () => void;
@@ -272,10 +287,10 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const target = data.sources.find((s) => s.id === id);
     if (!target) return { success: false, error: 'Money source not found' };
 
-    if (hasSourceTransactions(id, data.spends, data.transfers)) {
+    if (hasSourceTransactions(id, data.spends, data.transfers, data.credits)) {
       return {
         success: false,
-        error: `Cannot delete "${target.name}" because it has existing transactions or transfers.`,
+        error: `Cannot delete "${target.name}" because it has existing transactions, transfers, or credits.`,
       };
     }
 
@@ -311,8 +326,8 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { success: false, error: 'Selected money source not found' };
     }
 
-    // Check available source balance (incorporating transfers!)
-    const availableBalance = getSourceBalance(source, data.spends, data.transfers);
+    // Check available source balance (incorporating transfers and credits!)
+    const availableBalance = getSourceBalance(source, data.spends, data.transfers, data.credits);
     if (amount > availableBalance) {
       const formattedBalance = new Intl.NumberFormat('en-IN').format(availableBalance);
       return {
@@ -374,7 +389,12 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     // Evaluate available balance excluding existing spend being edited
     const spendsWithoutCurrent = data.spends.filter((s) => s.id !== id);
-    const availableBalanceForUpdate = getSourceBalance(source, spendsWithoutCurrent, data.transfers);
+    const availableBalanceForUpdate = getSourceBalance(
+      source,
+      spendsWithoutCurrent,
+      data.transfers,
+      data.credits
+    );
 
     if (amount > availableBalanceForUpdate) {
       const formattedBalance = new Intl.NumberFormat('en-IN').format(availableBalanceForUpdate);
@@ -443,7 +463,7 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     // Validate available balance in fromSource
-    const availableBalance = getSourceBalance(fromSource, data.spends, data.transfers);
+    const availableBalance = getSourceBalance(fromSource, data.spends, data.transfers, data.credits);
     if (amount > availableBalance) {
       const formattedBalance = new Intl.NumberFormat('en-IN').format(availableBalance);
       return {
@@ -508,7 +528,12 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     // Evaluate available balance excluding the current transfer being edited
     const transfersWithoutCurrent = data.transfers.filter((t) => t.id !== id);
-    const availableBalanceForUpdate = getSourceBalance(fromSource, data.spends, transfersWithoutCurrent);
+    const availableBalanceForUpdate = getSourceBalance(
+      fromSource,
+      data.spends,
+      transfersWithoutCurrent,
+      data.credits
+    );
 
     if (amount > availableBalanceForUpdate) {
       const formattedBalance = new Intl.NumberFormat('en-IN').format(availableBalanceForUpdate);
@@ -540,6 +565,92 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const updatedTransfers = data.transfers.filter((t) => t.id !== id);
     updateStateAndStorage({ ...data, transfers: updatedTransfers });
     showToast(`Transfer transaction deleted`, 'info');
+  };
+
+  // CREDITS
+  const addCredit = (sourceId: string, amount: number, date: string, note?: string) => {
+    if (isNaN(amount) || amount <= 0) {
+      return { success: false, error: 'Amount must be greater than 0' };
+    }
+    if (!sourceId) {
+      return { success: false, error: 'Money source is required' };
+    }
+    if (!date) {
+      return { success: false, error: 'Date is required' };
+    }
+
+    const source = data.sources.find((s) => s.id === sourceId);
+    if (!source) {
+      return { success: false, error: 'Selected money source not found' };
+    }
+
+    const newCredit: Credit = {
+      id: `credit-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      sourceId,
+      amount,
+      date,
+      note: note?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedData: AppData = {
+      ...data,
+      credits: [newCredit, ...(data.credits || [])],
+    };
+
+    updateStateAndStorage(updatedData);
+    showToast(`Money credited to ${source.name}`, 'success');
+    return { success: true };
+  };
+
+  const updateCredit = (
+    id: string,
+    sourceId: string,
+    amount: number,
+    date: string,
+    note?: string
+  ) => {
+    if (isNaN(amount) || amount <= 0) {
+      return { success: false, error: 'Amount must be greater than 0' };
+    }
+    if (!sourceId) {
+      return { success: false, error: 'Money source is required' };
+    }
+    if (!date) {
+      return { success: false, error: 'Date is required' };
+    }
+
+    const existingCredit = (data.credits || []).find((c) => c.id === id);
+    if (!existingCredit) {
+      return { success: false, error: 'Credit transaction not found' };
+    }
+
+    const source = data.sources.find((s) => s.id === sourceId);
+    if (!source) {
+      return { success: false, error: 'Selected money source not found' };
+    }
+
+    const updatedCredits = (data.credits || []).map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            sourceId,
+            amount,
+            date,
+            note: note?.trim() || undefined,
+          }
+        : c
+    );
+
+    updateStateAndStorage({ ...data, credits: updatedCredits });
+    showToast(`Credit transaction updated`, 'success');
+    return { success: true };
+  };
+
+  const deleteCredit = (id: string) => {
+    const updatedCredits = (data.credits || []).filter((c) => c.id !== id);
+    updateStateAndStorage({ ...data, credits: updatedCredits });
+    showToast(`Credit transaction deleted`, 'info');
   };
 
   // BACKUP & RESTORE
@@ -579,6 +690,7 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         sources: data.sources,
         spends: data.spends,
         transfers: data.transfers,
+        credits: data.credits || [],
         toast,
         showToast,
         hideToast,
@@ -596,6 +708,9 @@ export const MoneyFlowProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addTransfer,
         updateTransfer,
         deleteTransfer,
+        addCredit,
+        updateCredit,
+        deleteCredit,
         exportData,
         importData,
         resetData,

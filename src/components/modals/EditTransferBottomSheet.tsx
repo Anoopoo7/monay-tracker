@@ -16,7 +16,7 @@ export const EditTransferBottomSheet: React.FC<EditTransferBottomSheetProps> = (
   isOpen,
   onClose,
 }) => {
-  const { sources, spends, transfers, updateTransfer, deleteTransfer } = useMoneyFlow();
+  const { sources, spends, transfers, credits, updateTransfer, deleteTransfer } = useMoneyFlow();
 
   const [fromSourceId, setFromSourceId] = useState<string>('');
   const [toSourceId, setToSourceId] = useState<string>('');
@@ -44,7 +44,7 @@ export const EditTransferBottomSheet: React.FC<EditTransferBottomSheetProps> = (
   // Calculate available balance for update by excluding the transfer being edited
   const transfersWithoutCurrent = transfers.filter((t) => t.id !== transfer.id);
   const availableForUpdate = selectedFromSource
-    ? getSourceBalance(selectedFromSource, spends, transfersWithoutCurrent)
+    ? getSourceBalance(selectedFromSource, spends, transfersWithoutCurrent, credits)
     : 0;
 
   const handleSubmit = (e: React.FormEvent) => {

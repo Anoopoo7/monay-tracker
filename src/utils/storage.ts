@@ -1,4 +1,4 @@
-import { AppData, Category, MoneySource, Spend, Transfer } from '../types/money';
+import { AppData, Category, Credit, MoneySource, Spend, Transfer } from '../types/money';
 import { getTodayInputDate } from './formatters';
 
 export const STORAGE_KEY = 'money-flow-data';
@@ -94,6 +94,7 @@ export const INITIAL_SAMPLE_DATA: AppData = {
       createdAt: new Date().toISOString(),
     },
   ],
+  credits: [],
 };
 
 /**
@@ -125,6 +126,7 @@ export const loadAppData = (): AppData => {
         sources: parsed.sources,
         spends: parsed.spends,
         transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
+        credits: Array.isArray(parsed.credits) ? parsed.credits : [],
       };
       return appData;
     }
@@ -224,11 +226,22 @@ export const validateAndImportAppData = (
       createdAt: String(t.createdAt || new Date().toISOString()),
     }));
 
+    const rawCredits = Array.isArray(parsed.credits) ? parsed.credits : [];
+    const validCredits: Credit[] = rawCredits.map((c: any, index: number) => ({
+      id: String(c.id || `imported-credit-${index}-${Date.now()}`),
+      sourceId: String(c.sourceId || ''),
+      amount: Number(c.amount) > 0 ? Number(c.amount) : 0,
+      date: String(c.date || getTodayInputDate()),
+      note: c.note ? String(c.note) : undefined,
+      createdAt: String(c.createdAt || new Date().toISOString()),
+    }));
+
     const validatedData: AppData = {
       categories: validCategories,
       sources: validSources,
       spends: validSpends,
       transfers: validTransfers,
+      credits: validCredits,
     };
 
     saveAppData(validatedData);
@@ -255,6 +268,7 @@ export const clearAllData = (): AppData => {
     sources: [],
     spends: [],
     transfers: [],
+    credits: [],
   };
   saveAppData(emptyData);
   return emptyData;

@@ -16,7 +16,7 @@ export const EditSpendBottomSheet: React.FC<EditSpendBottomSheetProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { categories, sources, spends, updateSpend, deleteSpend } = useMoneyFlow();
+  const { categories, sources, spends, transfers, credits, updateSpend, deleteSpend } = useMoneyFlow();
 
   const [amount, setAmount] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
@@ -41,7 +41,9 @@ export const EditSpendBottomSheet: React.FC<EditSpendBottomSheetProps> = ({
   if (!spend) return null;
 
   const selectedSource = sources.find((s) => s.id === sourceId);
-  const rawBalance = selectedSource ? getSourceBalance(selectedSource, spends) : 0;
+  const rawBalance = selectedSource
+    ? getSourceBalance(selectedSource, spends, transfers, credits)
+    : 0;
   // If editing the spend under the same source, add back its current amount
   const availableForUpdate =
     spend.sourceId === sourceId ? rawBalance + spend.amount : rawBalance;

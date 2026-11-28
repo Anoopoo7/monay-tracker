@@ -14,7 +14,7 @@ export const AddSpendBottomSheet: React.FC<AddSpendBottomSheetProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { categories, sources, spends, addSpend } = useMoneyFlow();
+  const { categories, sources, spends, transfers, credits, addSpend } = useMoneyFlow();
 
   const [amount, setAmount] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
@@ -46,7 +46,9 @@ export const AddSpendBottomSheet: React.FC<AddSpendBottomSheetProps> = ({
   }, [isOpen, categories, sources]);
 
   const selectedSource = sources.find((s) => s.id === sourceId);
-  const selectedSourceBalance = selectedSource ? getSourceBalance(selectedSource, spends) : 0;
+  const selectedSourceBalance = selectedSource
+    ? getSourceBalance(selectedSource, spends, transfers, credits)
+    : 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,7 +160,7 @@ export const AddSpendBottomSheet: React.FC<AddSpendBottomSheetProps> = ({
             >
               {sources.map((src) => (
                 <option key={src.id} value={src.id}>
-                  {src.name} (₹{new Intl.NumberFormat('en-IN').format(getSourceBalance(src, spends))})
+                  {src.name} (₹{new Intl.NumberFormat('en-IN').format(getSourceBalance(src, spends, transfers, credits))})
                 </option>
               ))}
             </select>

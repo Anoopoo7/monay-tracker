@@ -1,55 +1,70 @@
-import React, { useState } from 'react';
-import { MoneySource, Spend, Transfer } from '../../types/money';
+import React, { useEffect, useState } from 'react';
+import { Credit, MoneySource, Spend, Transfer } from '../../types/money';
 import { useMoneyFlow } from '../../context/MoneyFlowContext';
 import { BottomSheet } from '../common/BottomSheet';
+import { SelectionSummaryBar, TransactionCheckbox } from '../common/TransactionSelection';
 import {
   getSourceBalance,
+  getSourceCredited,
   getSourceSpent,
   getSourceTransferredIn,
   getSourceTransferredOut,
 } from '../../utils/calculations';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { AlertCircle, ArrowDownLeft, ArrowUpRight, Edit2, MoveRight, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, Edit2, MoveRight, Plus, Trash2 } from 'lucide-react';
 
 interface SourceDetailModalProps {
   source: MoneySource | null;
   isOpen: boolean;
   onClose: () => void;
+  onCreditSource?: (source: MoneySource) => void;
   onEditSpend?: (spend: Spend) => void;
   onEditTransfer?: (transfer: Transfer) => void;
+  onEditCredit?: (credit: Credit) => void;
 }
 
 export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
   source,
   isOpen,
   onClose,
+  onCreditSource,
   onEditSpend,
   onEditTransfer,
+  onEditCredit,
 }) => {
-  const { spends, transfers, sources, categories, deleteSource, updateSource } = useMoneyFlow();
+  const { spends, transfers, credits, sources, categories, deleteSource, updateSource } =
+    useMoneyFlow();
 
   const [isEditingSource, setIsEditingSource] = useState<boolean>(false);
   const [editName, setEditName] = useState<string>('');
   const [editAmount, setEditAmount] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setSelectedKeys(new Set());
+  }, [isOpen, source?.id]);
 
   if (!source) return null;
 
   const spent = getSourceSpent(source.id, spends);
+  const credited = getSourceCredited(source.id, credits);
   const transferredIn = getSourceTransferredIn(source.id, transfers);
   const transferredOut = getSourceTransferredOut(source.id, transfers);
-  const available = getSourceBalance(source, spends, transfers);
+  const available = getSourceBalance(source, spends, transfers, credits);
 
-  // Combine spends and transfers for this source
+  // Combine spends, transfers, and credits for this source
   const sourceSpends = spends.filter((s) => s.sourceId === source.id);
   const sourceTransfers = transfers.filter(
     (t) => t.fromSourceId === source.id || t.toSourceId === source.id
   );
+  const sourceCredits = credits.filter((c) => c.sourceId === source.id);
 
   type CombinedItem =
     | { type: 'spend'; data: Spend; timestamp: number }
     | { type: 'transfer_out'; data: Transfer; timestamp: number }
-    | { type: 'transfer_in'; data: Transfer; timestamp: number };
+    | { type: 'transfer_in'; data: Transfer; timestamp: number }
+    | { type: 'credit'; data: Credit; timestamp: number };
 
   const combinedHistory: CombinedItem[] = [
     ...sourceSpends.map((s) => ({
@@ -62,7 +77,39 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
       data: t,
       timestamp: new Date(t.date).getTime(),
     })),
+    ...sourceCredits.map((c) => ({
+      type: 'credit' as const,
+      data: c,
+      timestamp: new Date(c.date).getTime(),
+    })),
   ].sort((a, b) => b.timestamp - a.timestamp);
+
+  const getItemKey = (item: CombinedItem) => `${item.type}-${item.data.id}`;
+
+  const selectedItems = combinedHistory.filter((item) => selectedKeys.has(getItemKey(item)));
+  const selectedTotal = selectedItems.reduce((sum, item) => sum + item.data.amount, 0);
+  const allSelected =
+    combinedHistory.length > 0 && selectedItems.length === combinedHistory.length;
+
+  const toggleSelect = (key: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedKeys(new Set());
+    } else {
+      setSelectedKeys(new Set(combinedHistory.map(getItemKey)));
+    }
+  };
 
   const handleStartEdit = () => {
     setEditName(source.name);
@@ -164,6 +211,16 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
                 </span>
               </div>
               <div className="flex items-center space-x-1">
+                {onCreditSource && (
+                  <button
+                    onClick={() => onCreditSource(source)}
+                    className="px-2.5 py-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 rounded-xl transition hover:bg-emerald-900/60 flex items-center space-x-1"
+                    title="Credit Money"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Credit</span>
+                  </button>
+                )}
                 <button
                   onClick={handleStartEdit}
                   className="p-2 text-slate-400 hover:text-white bg-slate-700/60 rounded-xl transition"
@@ -183,9 +240,15 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
 
             <div className="grid grid-cols-2 gap-2 text-center pt-1">
               <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 block uppercase">Money Added</span>
+                <span className="text-[10px] text-slate-400 block uppercase">Initial Money</span>
                 <span className="text-xs font-semibold text-white">
                   {formatCurrency(source.initialAmount)}
+                </span>
+              </div>
+              <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                <span className="text-[10px] text-slate-400 block uppercase">Credited</span>
+                <span className="text-xs font-semibold text-emerald-400">
+                  +{formatCurrency(credited)}
                 </span>
               </div>
               <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
@@ -200,7 +263,7 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
                   {formatCurrency(transferredOut)}
                 </span>
               </div>
-              <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+              <div className="col-span-2 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
                 <span className="text-[10px] text-slate-400 block uppercase">Transferred In</span>
                 <span className="text-xs font-semibold text-emerald-400">
                   {formatCurrency(transferredIn)}
@@ -212,9 +275,25 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
 
         {/* Transactions List */}
         <div>
-          <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-            History ({combinedHistory.length})
-          </h4>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              History ({combinedHistory.length})
+            </h4>
+            {combinedHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition"
+              >
+                {allSelected ? 'Deselect all' : 'Select all'}
+              </button>
+            )}
+          </div>
+          <SelectionSummaryBar
+            selectedCount={selectedItems.length}
+            selectedTotal={selectedTotal}
+            onClear={() => setSelectedKeys(new Set())}
+          />
           {combinedHistory.length === 0 ? (
             <div className="p-4 text-center text-xs text-slate-500 bg-slate-800/30 rounded-2xl border border-slate-800">
               No transactions recorded for this source yet
@@ -222,28 +301,41 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
           ) : (
             <div className="space-y-2">
               {combinedHistory.map((item, idx) => {
+                const itemKey = getItemKey(item);
+                const isSelected = selectedKeys.has(itemKey);
+                const rowClass = `p-3 border rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99] ${
+                  isSelected
+                    ? 'bg-emerald-950/30 border-emerald-500/50 hover:bg-emerald-950/40'
+                    : 'bg-slate-800/50 hover:bg-slate-800 border-slate-800/80'
+                }`;
+
                 if (item.type === 'spend') {
                   const cat = categories.find((c) => c.id === item.data.categoryId);
                   return (
                     <div
                       key={`spend-${item.data.id}-${idx}`}
                       onClick={() => onEditSpend && onEditSpend(item.data)}
-                      className="p-3 bg-slate-800/50 hover:bg-slate-800 border border-slate-800/80 rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99]"
+                      className={rowClass}
                     >
-                      <div className="flex items-center space-x-2.5">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <TransactionCheckbox
+                          checked={isSelected}
+                          onToggle={() => toggleSelect(itemKey)}
+                          ariaLabel={`Select ${cat ? cat.name : 'Spend'}`}
+                        />
                         <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </div>
-                        <div>
-                          <div className="text-xs font-medium text-white">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-white truncate">
                             ↓ {cat ? cat.name : 'Spend'}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-400 truncate">
                             {item.data.note || 'No note'} · {formatDate(item.data.date)}
                           </div>
                         </div>
                       </div>
-                      <div className="text-xs font-bold text-amber-400">
+                      <div className="text-xs font-bold text-amber-400 shrink-0 ml-2">
                         -{formatCurrency(item.data.amount)}
                       </div>
                     </div>
@@ -254,48 +346,88 @@ export const SourceDetailModal: React.FC<SourceDetailModalProps> = ({
                     <div
                       key={`transfer-out-${item.data.id}-${idx}`}
                       onClick={() => onEditTransfer && onEditTransfer(item.data)}
-                      className="p-3 bg-slate-800/50 hover:bg-slate-800 border border-slate-800/80 rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99]"
+                      className={rowClass}
                     >
-                      <div className="flex items-center space-x-2.5">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <TransactionCheckbox
+                          checked={isSelected}
+                          onToggle={() => toggleSelect(itemKey)}
+                          ariaLabel={`Select transfer to ${targetSrc ? targetSrc.name : 'Source'}`}
+                        />
                         <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
                           <MoveRight className="w-3.5 h-3.5" />
                         </div>
-                        <div>
-                          <div className="text-xs font-medium text-white">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-white truncate">
                             ↗ Transfer to {targetSrc ? targetSrc.name : 'Source'}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-400 truncate">
                             {item.data.note || 'Transfer'} · {formatDate(item.data.date)}
                           </div>
                         </div>
                       </div>
-                      <div className="text-xs font-bold text-blue-400">
+                      <div className="text-xs font-bold text-blue-400 shrink-0 ml-2">
                         -{formatCurrency(item.data.amount)}
                       </div>
                     </div>
                   );
-                } else {
+                } else if (item.type === 'transfer_in') {
                   const fromSrc = sources.find((s) => s.id === item.data.fromSourceId);
                   return (
                     <div
                       key={`transfer-in-${item.data.id}-${idx}`}
                       onClick={() => onEditTransfer && onEditTransfer(item.data)}
-                      className="p-3 bg-slate-800/50 hover:bg-slate-800 border border-slate-800/80 rounded-xl flex items-center justify-between transition cursor-pointer active:scale-[0.99]"
+                      className={rowClass}
                     >
-                      <div className="flex items-center space-x-2.5">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <TransactionCheckbox
+                          checked={isSelected}
+                          onToggle={() => toggleSelect(itemKey)}
+                          ariaLabel={`Select transfer from ${fromSrc ? fromSrc.name : 'Source'}`}
+                        />
                         <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
                           <ArrowDownLeft className="w-3.5 h-3.5" />
                         </div>
-                        <div>
-                          <div className="text-xs font-medium text-white">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-white truncate">
                             ↙ Transfer from {fromSrc ? fromSrc.name : 'Source'}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-400 truncate">
                             {item.data.note || 'Transfer'} · {formatDate(item.data.date)}
                           </div>
                         </div>
                       </div>
-                      <div className="text-xs font-bold text-emerald-400">
+                      <div className="text-xs font-bold text-emerald-400 shrink-0 ml-2">
+                        +{formatCurrency(item.data.amount)}
+                      </div>
+                    </div>
+                  );
+                } else {
+                  return (
+                    <div
+                      key={`credit-${item.data.id}-${idx}`}
+                      onClick={() => onEditCredit && onEditCredit(item.data)}
+                      className={rowClass}
+                    >
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <TransactionCheckbox
+                          checked={isSelected}
+                          onToggle={() => toggleSelect(itemKey)}
+                          ariaLabel={`Select credit ${item.data.note || source.name}`}
+                        />
+                        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                          <Plus className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-white truncate">
+                            + Money Credited
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {item.data.note || 'Credit'} · {formatDate(item.data.date)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-xs font-bold text-emerald-400 shrink-0 ml-2">
                         +{formatCurrency(item.data.amount)}
                       </div>
                     </div>
